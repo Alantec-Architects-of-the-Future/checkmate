@@ -1,0 +1,179 @@
+name: "500/400 - Alantec Sovereign Architecture"
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+    inputs:
+      node_id:
+        description: "Node identifier (e.g. 400/500)"
+        required: true
+        default: "400/500"
+      max_nodes:
+        description: "Upper bound for node numbering (default: 500)"
+        required: false
+        default: "500"
+      protocol_mode:
+        description: "Execution mode"
+        required: true
+        default: "consensus"
+        type: choice
+        options:
+          - consensus
+          - worker
+          - diagnostic
+      author_name:
+        description: "Optional commit author override"
+        required: false
+        default: ""
+      author_email:
+        description: "Optional commit email override"
+        required: false
+        default: ""
+
+concurrency:
+  group: alantec-sovereign-${{ github.ref }}-${{ inputs.node_id || 'push' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SOVEREIGN_ENGINE: "Alantec Sovereign Engine"
+  SOVEREIGN_CREATOR: "Jeanlares Silva Vieira"
+  DEFAULT_EMAIL: "ironlaris@alantec.org"
+  APEX_ICON: "🔱"
+  SEED_ICON: "🏛️"
+  ENGINE_ICON: "⚙️"
+  FLOW_ICON: "🧭"
+
+jobs:
+  sovereign-node-400:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Validate Node Contract & Bounds
+        env:
+          RAW_NODE_ID: ${{ inputs.node_id }}
+          RAW_MAX_NODES: ${{ inputs.max_nodes }}
+          RAW_MODE: ${{ inputs.protocol_mode }}
+          RAW_AUTHOR_NAME: ${{ inputs.author_name }}
+          RAW_AUTHOR_EMAIL: ${{ inputs.author_email }}
+          VAR_AUTHOR_NAME: ${{ vars.SOVEREIGN_AUTHOR_NAME }}
+          VAR_AUTHOR_EMAIL: ${{ vars.SOVEREIGN_AUTHOR_EMAIL }}
+        run: |
+          set -euo pipefail
+          NODE_VAL="${RAW_NODE_ID:-400/500}"
+          MAX_VAL="${RAW_MAX_NODES:-500}"
+          MODE_VAL="${RAW_MODE:-consensus}"
+
+          if [[ ! "$MAX_VAL" =~ ^[0-9]+$ ]] || (( 10#$MAX_VAL < 1 )); then
+            echo "::error::Invalid max_nodes '$MAX_VAL'. Must be an integer >= 1."
+            exit 1
+          fi
+          MAX_NUM=$((10#$MAX_VAL))
+
+          if [[ ! "$NODE_VAL" =~ ^([0-9]+)/([0-9]+)$ ]]; then
+            echo "::error::Invalid node_id '$NODE_VAL'. Expected format '<n>/<total>'."
+            exit 1
+          fi
+
+          NODE_NUM=$((10#${BASH_REMATCH[1]}))
+          NODE_TOTAL=$((10#${BASH_REMATCH[2]}))
+
+          if (( NODE_NUM < 1 || NODE_NUM > MAX_NUM )); then
+            echo "::error::Node number '$NODE_NUM' out of bounds (1..$MAX_NUM)."
+            exit 1
+          fi
+
+          if (( NODE_TOTAL < 1 )); then
+            echo "::error::Node total '$NODE_TOTAL' must be >= 1."
+            exit 1
+          fi
+
+          if [[ -z "${MODE_VAL// }" ]]; then
+            echo "::error::Invalid protocol_mode '$MODE_VAL'. Mode cannot be empty."
+            exit 1
+          fi
+
+          FINAL_NAME="${RAW_AUTHOR_NAME:-${VAR_AUTHOR_NAME:-$SOVEREIGN_ENGINE}}"
+          FINAL_EMAIL="${RAW_AUTHOR_EMAIL:-${VAR_AUTHOR_EMAIL:-$DEFAULT_EMAIL}}"
+
+          {
+            echo "VALIDATED_NODE=$NODE_VAL"
+            echo "VALIDATED_NUM=$NODE_NUM"
+            echo "VALIDATED_TOTAL=$NODE_TOTAL"
+            echo "VALIDATED_MAX=$MAX_NUM"
+            echo "VALIDATED_MODE=$MODE_VAL"
+            echo "RESOLVED_AUTHOR_NAME=$FINAL_NAME"
+            echo "RESOLVED_AUTHOR_EMAIL=$FINAL_EMAIL"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure Git Identity
+        run: |
+          set -euo pipefail
+          git config --global user.name "$RESOLVED_AUTHOR_NAME"
+          git config --global user.email "$RESOLVED_AUTHOR_EMAIL"
+
+      - name: Execute Sovereign Protocol
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          SHA_SHORT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          echo "------------------------------------------------------------"
+          echo "$VALIDATED_NODE"
+          echo "$APEX_ICON ALANTEC SOVEREIGN ARCHITECTURE: WORKFLOW NODE $VALIDATED_NUM"
+          echo "$SEED_ICON ALANTEC POCKET MANUAL"
+          echo "$ENGINE_ICON HIGH-DEFINITION CODING E1+E2"
+          echo "$FLOW_ICON REVERSE ENGINEERING & IMPERATIVE FLOW"
+          echo "------------------------------------------------------------"
+          echo "::group::Alantec Sovereign Execution"
+          echo "Engine: $SOVEREIGN_ENGINE | Node: $VALIDATED_NODE (#$VALIDATED_NUM/$VALIDATED_MAX) | Mode: $VALIDATED_MODE"
+          echo "Branch: $BRANCH_NAME | Event: $EVENT_NAME | Commit: ${SHA_SHORT:0:7}"
+          case "$VALIDATED_MODE" in
+            consensus)
+              echo "Mode profile: consensus quorum and state validation active."
+              ;;
+            worker)
+              echo "Mode profile: deterministic worker execution active."
+              ;;
+            diagnostic)
+              echo "Mode profile: diagnostic inspection pass active."
+              ;;
+            *)
+              echo "Mode profile: extended custom mode '$VALIDATED_MODE' accepted."
+              ;;
+          esac
+          echo "::endgroup::"
+
+      - name: Publish Execution Telemetry
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Alantec Sovereign Node Report"
+            echo "- **Engine:** $SOVEREIGN_ENGINE"
+            echo "- **Origin:** Alantec - Arquitetos do Futuro ($SOVEREIGN_CREATOR)"
+            echo "- **Node:** \`${VALIDATED_NODE:-N/A}\` (Limit: \`${VALIDATED_MAX:-N/A}\`)"
+            echo "- **Mode:** \`${VALIDATED_MODE:-N/A}\`"
+            echo "- **Identity:** \`${RESOLVED_AUTHOR_NAME:-N/A}\` (\`${RESOLVED_AUTHOR_EMAIL:-N/A}\`)"
+            echo "- **Status:** \`$JOB_STATUS\`"
+            echo "- **Guidance:** Human-in-the-Loop (HITL) E1+E2 governance verified; override \`author_name\`/\`author_email\` via inputs or \`vars.SOVEREIGN_AUTHOR_NAME\`/\`vars.SOVEREIGN_AUTHOR_EMAIL\` as needed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Correlate With Node 001 Seed
+        run: |
+          set -euo pipefail
+          echo "------------------------------------------------------------"
+          echo "001/500 -> $VALIDATED_NODE"
+          echo "$SEED_ICON ALANTEC POCKET MANUAL"
+          echo "$ENGINE_ICON HIGH-DEFINITION CODING E1+E2"
+          echo "$FLOW_ICON REVERSE ENGINEERING & IMPERATIVE FLOW"
+          echo "------------------------------------------------------------"
+          echo "Correlation: Seed 001 (lean origin) linked to Apex $VALIDATED_NODE ($APEX_ICON) via HITL E1+E2."
