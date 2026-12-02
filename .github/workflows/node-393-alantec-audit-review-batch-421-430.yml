@@ -1,4 +1,4 @@
-name: "node-393: alantec audit review batch 421-430"
+name: "node-393/500: alantec audit review batch 421-430"
 
 on:
   push:
